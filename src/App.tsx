@@ -1,114 +1,126 @@
 import { useEffect, useRef, useState } from 'react'
 import { directions, officialFestivalInfo as info } from './data/festival'
-import { acts, letters, printPoster, render } from './art'
-import '@fontsource-variable/unbounded'
+import { drawPoster, savePoster } from './poster'
+import '@fontsource-variable/roboto-condensed'
+import '@fontsource-variable/roboto-condensed/wght-italic.css'
+import '@fontsource/pt-mono'
 
-const faq=[
-  ['Кто мог участвовать?', 'Все желающие от четырёх лет. Можно было выступить самостоятельно, с коллективом или всей семьёй.'],
-  ['Нужно было приезжать в Бологое?', 'Фестиваль проходил очно и дистанционно. Условия для каждого формата определяло положение фестиваля.'],
-  ['Почему на афише семь направлений?', 'В программе было 12 номинаций. Для этой серии афиш мы объединили близкие жанры в семь направлений.'],
-  ['Можно ли подать заявку?', 'Приём заявок на XVI фестиваль завершился 22 января 2026 года. Здесь сохранена программа прошедшего сезона.']
+const links = [
+  ['about','О фестивале'],['directions','Направления'],['schedule','Расписание'],['participants','Участникам']
 ]
-function Title(){
-  return <svg viewBox="0 0 1050 160" preserveAspectRatio="none" aria-hidden="true">
-    {letters.map(({path,x})=><path key={x} transform={'translate('+x+' 0)'} d={path} fillRule="evenodd"/>)}
-  </svg>
-}
+const faq = [
+  ['Кто мог выступить?', 'Участники от четырёх лет. На сцену можно было выйти одному, вместе с семьёй или своим творческим коллективом.'],
+  ['Обязательно было приезжать в Бологое?', 'В программе были очные и дистанционные номинации. Условия для каждой из них указаны в положении фестиваля.'],
+  ['Как подать заявку?', 'Приём заявок на XVI фестиваль завершился 22 января 2026 года. Здесь можно посмотреть программу прошедшего сезона.'],
+  ['Почему направлений семь?', 'В программе фестиваля было 12 номинаций. Для этой афиши мы объединили близкие жанры в семь направлений.']
+]
+const fragments = [
+  'Стихотворение, басня или отрывок из прозы. Один голос ведёт сразу за нескольких героев.',
+  'Сольный танец, дуэт или ансамбль. От первого шага до финального рисунка всей группы.',
+  'Песня в исполнении солиста или вокального ансамбля.',
+  'Инструментальная музыка, графический дизайн и работы, в которых звук соединяется с изображением.',
+  'Эскиз, ткань, готовый костюм. Художники показывают свои работы, а сценой для коллекции становится подиум.',
+  'Монолог, этюд или сцена из спектакля. В центре номера может оказаться даже кукла.',
+  'Фотографии, модели и технические проекты. Здесь можно показать, как устроена и как работает собственная конструкция.'
+]
 function Arrow({angle=0}){
-  return <svg className="arrow" style={{transform:'rotate('+angle+'deg)'}} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 12H21M12 3L21 12L12 21"/></svg>
+  return <svg aria-hidden="true" className="arrow" style={{transform:'rotate('+angle+'deg)'}} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M1 16H30M17 3L30 16L17 29"/></svg>
 }
-function Brand(){
-  return <a className="brand" href="#top" aria-label="Я талантлив, к началу">
-    <svg viewBox="-25 -25 50 50" aria-hidden="true">{Array.from({length:12},(_,i)=><path d="M-3 -24H3L2 0H-2Z" key={i} transform={'rotate('+i*30+')'}/>)}</svg>
-    <span>Я талантлив</span>
-  </a>
+function Mark(){
+  return <a className="mark" href="#top" aria-label="Я талантлив, к началу"><b>Я</b>талантлив</a>
 }
-let latest: {index:number, canvas:HTMLCanvasElement} | undefined
-function Sculpture({index}:{index:number}){
-  const ref=useRef<HTMLCanvasElement>(null)
-  useEffect(()=>{
-    const canvas=ref.current!
-    if(latest?.index===index){
-      canvas.width=canvas.height=latest.canvas.width
-      canvas.getContext('2d')?.drawImage(latest.canvas,0,0)
-    }else{
-      render(canvas,index,Math.min(1100,Math.max(720,Math.round(canvas.clientWidth*window.devicePixelRatio))))
-      latest={index,canvas}
-    }
-  },[index])
-  return <canvas aria-hidden="true" ref={ref} key={index}/>
+function Tear(){
+  return <svg aria-hidden="true" className="tear" preserveAspectRatio="none" viewBox="0 0 600 18"><polygon points={'0,18 '+Array.from({length:601},(_,i)=>i+','+(7+Math.sin(i*.27)*2+Math.cos(i*.081)*3+Math.sin(i*i*84)*1.6)).join(' ')+' 600,18'}/></svg>
 }
 export default function App(){
-  const [index,select]=useState(0)
-  const [open,toggle]=useState(false)
-  const menu=useRef<HTMLButtonElement>(null)
-  const start=useRef(0)
-  const shift=(n:number)=>select(i=>(i+7+n)%7)
-  const download=()=>printPoster(index)
+  const [menu,setMenu]=useState(false)
+  const [active,setActive]=useState(1)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState(false)
+  const toggle=useRef<HTMLButtonElement>(null)
+  const chosen=directions[active]
+  const poster=useRef<HTMLCanvasElement>(null)
+  useEffect(()=>{
+    let valid=true
+    setBusy(true)
+    setError(false)
+    drawPoster(chosen,active).then(canvas=>{
+      if(!valid || !poster.current)return
+      poster.current.getContext('2d')?.drawImage(canvas,0,0)
+      setBusy(false)
+    }).catch(()=>{if(valid){setError(true);setBusy(false)}})
+    return ()=>{valid=false}
+  },[active,chosen])
+  async function download(){
+    setBusy(true)
+    setError(false)
+    try { await savePoster(chosen,poster.current!) }
+    catch { setError(true) }
+    finally { setBusy(false) }
+  }
   return <>
-    <header id="top" onKeyDown={e=>{if(e.key==='Escape'){toggle(false);menu.current?.focus()}}}>
-      <Brand/>
-      <nav id="links" className={open?'show':''} onClick={()=>toggle(false)}>
-        <a href="#directions">Направления</a><a href="#schedule">Даты</a><a href="#participants">Участникам</a>
+    <header id="top" onKeyDown={e=>{if(e.key==='Escape'){setMenu(false);toggle.current?.focus()}}}>
+      <Mark/>
+      <nav id="links" className={menu?'open':''} onClick={()=>setMenu(false)}>
+        {links.map(([id,label])=><a href={'#'+id} key={id}>{label}</a>)}
       </nav>
-      <a className="official" href={info.announcementUrl} target="_blank" rel="noreferrer">Анонс фестиваля <Arrow angle={-45}/></a>
-      <button ref={menu} className="menu" aria-controls="links" aria-expanded={open} onClick={()=>toggle(!open)}>{open?'Закрыть':'Меню'}</button>
+      <a className="jump" href="#posters" onClick={()=>setMenu(false)}>Забрать афишу <Arrow angle={45}/></a>
+      <button ref={toggle} className="menu" aria-expanded={menu} aria-controls="links" onClick={()=>setMenu(!menu)}>{menu?'Закрыть':'Меню'}</button>
     </header>
-    <main onClick={()=>toggle(false)}>
-      <section id="about" className="poster">
-        <div className="stage">
-          <div className="intro"><p>XVI Межмуниципальный<br/>фестиваль творчества</p><p>Бологое<br/>26.01 - 06.02.2026</p></div>
-          <div className="sculpture" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{
-            const dx=e.changedTouches[0].clientX-start.current
-            if(Math.abs(dx)>50)shift(dx<0?1:-1)
-          }} onPointerMove={e=>{
-            if(e.pointerType!=='mouse')return
-            const r=e.currentTarget.getBoundingClientRect()
-            e.currentTarget.style.setProperty('--tilt',((e.clientX-r.left)/r.width-.5)*15+'deg')
-          }} onPointerLeave={e=>e.currentTarget.style.removeProperty('--tilt')}>
-            <Sculpture index={index}/>
+    <main onClick={()=>setMenu(false)}>
+      <section id="about">
+        <img className="hero-art" alt="Танцовщица в прыжке на фоне красного круга и обрывков нотной бумаги" fetchPriority="high" src="/assets/leap.webp"/>
+        <div className="cover">
+          <div className="headline">
+            <h1><span>Я</span> Талантлив</h1>
+            <p>XVI Межмуниципальный<br/>фестиваль творчества<br/>детей и молодёжи</p>
           </div>
-          <div className="controls">
-            <div aria-live="polite" aria-atomic="true"><small>Афиша 0{index+1} / 07</small><strong>{acts[index][0]}</strong></div>
-            <div className="arrows"><button aria-label="Предыдущая афиша" onClick={()=>shift(-1)}><Arrow angle={180}/></button><button aria-label="Следующая афиша" onClick={()=>shift(1)}><Arrow/></button></div>
+          <div className="when">
+            <div><b>26.01 – 06.02</b><span>Бологое, 2026</span></div>
+            <a href="#directions" aria-label="К направлениям"><Arrow angle={90}/></a>
           </div>
         </div>
-        <h1 aria-label="Я талантлив"><Title/></h1>
-        <div className="base"><a href="#directions"><Arrow angle={90}/>Программа</a><span>Архив фестиваля</span><button onClick={download}>Скачать афишу<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 1V13M4 7L10 13L16 7M2 13V18H18V13"/></svg></button></div>
+        <Tear/>
       </section>
-      <section id="directions" className="program">
-        <h2>Направления</h2>
-        <div className="spread">
-          <div className="print">
-            <Sculpture index={index}/>
-            <div aria-live="polite"><small>0{index+1} / 07</small><p>{directions[index].note}</p></div>
-            <button onClick={download}>Скачать PNG <Arrow angle={45}/></button>
+      <section id="directions">
+        <div className="section-title"><h2>Направления</h2><p>Семь афиш<br/>фестиваля</p></div>
+        <div className="program">
+          <div className="bill" id="posters">
+            <div className="sheet" key={chosen.id}>
+              <canvas ref={poster} width="1200" height="1600" role="img" aria-label={'Афиша «'+chosen.name+'»'}/>
+            </div>
+            <button disabled={busy} onClick={download}>{busy?'Печатаем…':'Скачать афишу'} <Arrow angle={90}/></button>
+            {error&&<p role="alert">Не удалось сохранить файл. Попробуйте ещё раз.</p>}
           </div>
-          <div className="list">
-            {directions.map((d,i)=><button key={d.id} aria-pressed={i===index} onClick={()=>{
-                select(i)
-                const preview=document.querySelector('.print')
-                if(preview && preview.getBoundingClientRect().top<0 && window.matchMedia('(max-width:700px)').matches)preview.scrollIntoView({block:'start'})
-              }}>
-              <small>{d.id}</small><span>{d.name}</span><svg width="35" height="35" viewBox="-20 -20 40 40" aria-hidden="true">
-                {Array.from({length:i+3},(_,k)=><ellipse key={k} rx="5" ry="11" cy="-8" transform={'rotate('+k*360/(i+3)+')'} fill={acts[i][1]}/>)}
-              </svg>
-            </button>)}
+          <div className="choices">
+            {directions.map((d,i)=><div className="choice" key={d.id}>
+              <button aria-pressed={i===active} onClick={()=>setActive(i)}>
+                <i>{d.id}</i><span>{d.name}</span><Arrow angle={active===i?90:-45}/>
+              </button>
+              {i===active&&<div className="excerpt">
+                <p>{fragments[i]}</p>
+                <a href="#posters">К афише <Arrow angle={90}/></a>
+              </div>}
+            </div>)}
           </div>
         </div>
       </section>
-      <section id="schedule" className="dates">
-        <h2>Даты фестиваля</h2>
-        <div><p>До 22 января</p><span>Приём заявок</span></div>
-        <div><p>26 января - 6 февраля</p><span>Конкурсные дни</span></div>
-        <div><p>13 февраля</p><span>Гала-концерт</span></div>
+      <section id="schedule">
+        <Tear/>
+        <h2>Расписание</h2>
+        <div className="calendar">
+          <div><span>Приём заявок</span><b>до 22 января</b></div>
+          <div><span>Конкурсные дни</span><b>26 января – 6 февраля</b></div>
+          <div><span>Гала-концерт</span><b>13 февраля</b></div>
+        </div>
+        <p>Архив сезона 2026</p>
       </section>
       <section id="participants">
         <h2>Участникам</h2>
-        {faq.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true"/></summary><p>{a}</p></details>)}
-        <a className="source" href={info.announcementUrl} target="_blank" rel="noreferrer">Анонс на сайте администрации <Arrow angle={-45}/></a>
+        <div>{faq.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}
+        <a className="source" href={info.announcementUrl} target="_blank" rel="noreferrer">Анонс администрации <Arrow angle={-45}/></a></div>
       </section>
     </main>
-    <footer><Title/><div><a href="https://krofn.ru">Дизайн KROFN <Arrow angle={-45}/></a><span>Неофициальная афиша · 2026</span><a href="#top">Наверх <Arrow angle={-90}/></a></div></footer>
+    <footer><Mark/><p>Неофициальная афиша фестиваля<br/>Дизайн <a href="https://krofn.ru">KROFN</a></p><a href="#top">Наверх <Arrow angle={-90}/></a></footer>
   </>
 }
